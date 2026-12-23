@@ -45,9 +45,7 @@ BaseObject {
     }
 
     function canScroll(action) {
-        +
         return _.fieldsReady && _.fields.has(_.fieldKey(action))
-        +
     }
 
     QtObject {
