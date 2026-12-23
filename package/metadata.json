@@ -1,21 +1,20 @@
- 
 {
-    "KPackageStructure": "Plasma/Applet",
-    "KPlugin": {
-        "Authors": [
-            {
-                "Name": "Krzysztof Korab"
-            }
-        ],
-        "Category": "Online Services",
-        "Description": "Home Assistant",
-        "Icon": "go-home-symbolic",
-        "Id": "com.github.korapp.homeassistant",
-        "License": "GPLv3",
-        "Name": "Home Assistant",
-        "Version": "0.1.0",
-        "Website": "https://github.com/korapp/plasma-homeassistant"
-    },
-    "X-Plasma-API-Minimum-Version": "6.0",
-    "X-Plasma-StandAloneApp": true
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Krzysztof Korab",
+        "Name": "RFrost619"
+      }
+    ],
+    "Category": "Online Services",
+    "Description": "Home Assistant",
+    "Icon": "go-home-symbolic",
+    "Id": "com.github.rfrost619.homeassistant",
+    "License": "GPLv3",
+    "Name": "Home Assistant",
+    "Version": "1.6.1.1"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Plasma-StandAloneApp": true
 }
