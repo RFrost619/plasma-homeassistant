@@ -54,7 +54,6 @@ BaseObject {
         property var translations
         readonly property bool hasFullRepresenationItems: items.some(e => e.display & DisplayFilterModel.Full)
         readonly property var itemIdxsByEntityId: items.reduce((o, { entity_id: e }, i) => (o[e] = o[e] || []).push(i) && o, {})
-        readonly property var entityModelOptions: ({ valueFormatter: getDisplayValue })
         readonly property var entityModelOptions: ({
             valueFormatter: getDisplayValue,
             iconExists: name => typeof Mdi.hasElement !== 'function' || Mdi.hasElement(name)
