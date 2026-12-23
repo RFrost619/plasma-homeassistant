@@ -13,9 +13,9 @@ export const SERVICE_FIELDS_TO_ATTRIBUTES = Object.freeze({
         attribute: 'current_position'
       }
     },
-    set_cover_titlt_position: {
+    set_cover_tilt_position: {
       tilt_position: {
-        attribute: 'curent_tilt_position'
+        attribute: 'current_tilt_position'
       }
     }
   },
