@@ -1,9 +1,11 @@
 import { isActiveState } from "states.mjs"
+import { resolveIcon } from "icons.mjs"
 
 export function EntityUpdate(config = {}, update = {}, entity = {}, options = {}) {
     this.attributes = Object.assign({}, entity.attributes, update.a)
-    this.icon = config.icon || this.attributes.icon || ''
     this.state = update.s || entity.state || ''
+    this.icon = config.icon || this.attributes.icon
+    || resolveIcon(config.domain, this.state, this.attributes, options.iconExists)
     this.active = isActiveState(config.domain, this.state)
     this.value = options.valueFormatter?.(this, config) ?? ''
 }
@@ -13,8 +15,8 @@ export function Entity(config = {}, data = {}, options = {}) {
     this.entity_id = config.entity_id
     this.name = config.name || this.attributes.friendly_name || ''
     this.attribute = config.attribute || ''
-    this.default_action = config.default_action || {}
-    this.dclick_action = config.dclick_action || {}
+    this.default_action = withData(config.default_action, config.default_action_data)
+    this.dclick_action = withData(config.dclick_action, config.dclick_action_data)
     this.scroll_action = config.scroll_action || {}
     this.display = config.display ?? 1
     this.domain = config.domain || ''
@@ -51,6 +53,8 @@ export function ConfigEntity(config = {}) {
     this.default_action = config.default_action
     this.dclick_action = config.dclick_action
     this.scroll_action = config.scroll_action
+    this.default_action_data = config.default_action_data
+    this.dclick_action_data = config.dclick_action_data
     this.notify = config.notify
     this.value_number_precision = config.value_number_precision
 }
@@ -74,4 +78,9 @@ function updateAction(o, name) {
     if (!o[name]) return
     if (o.domain !== o[name].domain) return o[name] = null
     o[name].target.entity_id = o.entity_id
+}
+
+function withData(action, data) {
+    if (!action) return {}
+    return data ? Object.assign({}, action, { data }) : action
 }
