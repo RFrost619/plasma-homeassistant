@@ -63,6 +63,11 @@ MouseArea {
         id: tooltip
         anchors.fill: parent
         subText: actions.map(c => c.item.tip).join("\n")
+        Timer {
+            id: clickTimer
+            interval: Qt.styleHints.mouseDoubleClickInterval
+            onTriggered: callService(default_action, default_action.data)
+        }
     }
 
     function format(underscoredText) {
@@ -83,7 +88,8 @@ MouseArea {
                     readonly property string tip: `Click to ${format(default_action.service)}`
                     target: control
                     function onClicked() {
-                        callService(default_action)
+                        if (dclick_action) clickTimer.restart()
+                        else callService(default_action, default_action.data)
                     }
                 }
             }
@@ -96,12 +102,14 @@ MouseArea {
                     target: control
                     function onDoubleClicked() {
                         callService(dclick_action)
+                        clickTimer.stop()
+                        callService(dclick_action, dclick_action.data)
                     }
                 }
             }
         },
         Loader {
-            active: model.active && !!scroll_action
+            active: model.active && !!scroll_action && store.canScroll(scroll_action)
             anchors.fill: parent
             parent: socket.background || socket
             sourceComponent: Component {
@@ -114,6 +122,7 @@ MouseArea {
                     Binding on position {
                         when: !pending
                         value: attributeBasedPosition
+                        restoreMode: Binding.RestoreNone
                     }
                     WheelHandler {
                         acceptedDevices: PointerDevice.TouchPad | PointerDevice.Mouse
