@@ -1,3 +1,4 @@
+import QtQml
 import QtQuick
 import QtQuick.Controls
 
@@ -55,6 +56,44 @@ Kirigami.FormLayout {
         }
     }
 
+    Button {
+        id: extraButton
+        Kirigami.FormData.label: i18nc("@label", "Also display")
+        visible: attributeSelector.model?.length > 0
+        property var selected: (item.extra_attributes || '').split(',').filter(a => !!a)
+        text: selected.join(', ') || i18nc("@action:button no attributes", "None")
+        onClicked: extraMenu.open()
+
+        function toggleAttribute(name) {
+            selected = selected.includes(name) ? selected.filter(a => a !== name) : [...selected, name]
+            item.extra_attributes = selected.join(',')
+        }
+
+        Menu {
+            id: extraMenu
+            Instantiator {
+                model: attributeSelector.model
+                delegate: MenuItem {
+                    required property string modelData
+                    text: modelData
+                    checkable: true
+                    checked: extraButton.selected.includes(modelData)
+                    onTriggered: extraButton.toggleAttribute(modelData)
+                }
+                onObjectAdded: (index, object) => extraMenu.insertItem(index, object)
+                onObjectRemoved: (index, object) => extraMenu.removeItem(object)
+            }
+        }
+    }
+
+    CheckBox {
+        Kirigami.FormData.label: i18nc("@label", "Show as percentage")
+        text: i18nc("@option:check", "Brightness, volume, position")
+        visible: extraButton.visible
+        checked: !!item.percent
+        onToggled: item.percent = checked
+    }
+
     TextField {
         text: item.name || ''
         placeholderText: source.attributes?.friendly_name || ''
@@ -90,10 +129,25 @@ Kirigami.FormLayout {
         property alias service: serviceSelector.currentValue
         property alias initialValue: serviceSelector.initialValue
         property var serviceFilter
+        property bool allowControls: false
         RestorableComboBox {
             id: serviceSelector
-            model: serviceFilter ? itemServiceNames.filter(serviceFilter) : itemServiceNames
+            model: {
+                const names = serviceFilter ? itemServiceNames.filter(serviceFilter) : [...itemServiceNames]
+                return allowControls && names.length ? ['show_controls', ...names] : names
+            }
             onEnabledChanged: if (!enabled) currentIndex = -1
+        }
+    }
+
+    component ActionDataField: TextField {
+        property string dataKey
+        placeholderText: '{"brightness_pct": 50}'
+        text: item[dataKey] ? JSON.stringify(item[dataKey]) : ''
+        color: parseActionData(text) === null ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+        onTextEdited: {
+            const data = parseActionData(text)
+            if (data !== null) item[dataKey] = data
         }
     }
 
@@ -102,46 +156,36 @@ Kirigami.FormLayout {
     }
 
     ServiceSelector {
-        id: clickActionSelector
+        id: clickSelector
         Kirigami.FormData.label: i18nc("@label", "Click action")
+        allowControls: true
         initialValue: item.default_action?.service
         onServiceChanged: assignAction('default_action', { service })
     }
 
-    TextField {
+    ActionDataField {
         Kirigami.FormData.label: i18nc("@label:textbox", "Click data (JSON)")
-        visible: !!clickActionSelector.service
-        placeholderText: '{"brightness_pct": 50, "rgb_color": [255, 160, 60]}'
-        text: item.default_action_data ? JSON.stringify(item.default_action_data) : ''
-        color: parseActionData(text) === null ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
-        onTextChanged: {
-            const data = parseActionData(text)
-            if (data !== null) item.default_action_data = data
-        }
+        visible: !!clickSelector.service && clickSelector.service !== 'show_controls'
+        dataKey: 'default_action_data'
     }
 
     ServiceSelector {
-        id: dclickActionSelector
+        id: dclickSelector
         Kirigami.FormData.label: i18nc("@label", "Double click action")
+        allowControls: true
         initialValue: item.dclick_action?.service
         onServiceChanged: assignAction('dclick_action', { service })
     }
 
-    TextField {
+    ActionDataField {
         Kirigami.FormData.label: i18nc("@label:textbox", "Double click data (JSON)")
-        visible: !!dclickActionSelector.service
-        placeholderText: '{"rgb_color": [255, 0, 0]}'
-        text: item.dclick_action_data ? JSON.stringify(item.dclick_action_data) : ''
-        color: parseActionData(text) === null ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
-        onTextChanged: {
-            const data = parseActionData(text)
-            if (data !== null) item.dclick_action_data = data
-        }
+        visible: !!dclickSelector.service && dclickSelector.service !== 'show_controls'
+        dataKey: 'dclick_action_data'
     }
 
     ServiceSelector {
         id: scrollActionSelector
-        Kirigami.FormData.label: i18nc("@label", "Scroll action")
+        Kirigami.FormData.label: i18nc("@label", "Scroll to adjust")
         serviceFilter: k => getNumberFields(k).length
         initialValue: item.scroll_action?.service
         onServiceChanged: assignAction('scroll_action', { service })
@@ -154,6 +198,32 @@ Kirigami.FormLayout {
         }
     }
 
+    ServiceSelector {
+        id: scrollUpSelector
+        Kirigami.FormData.label: i18nc("@label", "Scroll up once")
+        initialValue: item.scroll_up_action?.service
+        onServiceChanged: assignAction('scroll_up_action', { service })
+    }
+
+    ActionDataField {
+        Kirigami.FormData.label: i18nc("@label:textbox", "Scroll up data (JSON)")
+        visible: !!scrollUpSelector.service
+        dataKey: 'scroll_up_action_data'
+    }
+
+    ServiceSelector {
+        id: scrollDownSelector
+        Kirigami.FormData.label: i18nc("@label", "Scroll down once")
+        initialValue: item.scroll_down_action?.service
+        onServiceChanged: assignAction('scroll_down_action', { service })
+    }
+
+    ActionDataField {
+        Kirigami.FormData.label: i18nc("@label:textbox", "Scroll down data (JSON)")
+        visible: !!scrollDownSelector.service
+        dataKey: 'scroll_down_action_data'
+    }
+
     function getNumberFields(serviceName) {
         if (!serviceName) return []
         return services.getService(item.domain, serviceName)
@@ -163,11 +233,11 @@ Kirigami.FormLayout {
     // undefined = empty, null = invalid, object = valid
     function parseActionData(text) {
         if (!text.trim()) return undefined
-            try {
-                const data = JSON.parse(text)
-                return data && typeof data === 'object' && !Array.isArray(data) ? data : null
-            } catch (e) {
-                return null
-            }
+        try {
+            const data = JSON.parse(text)
+            return data && typeof data === 'object' && !Array.isArray(data) ? data : null
+        } catch (e) {
+            return null
+        }
     }
 }

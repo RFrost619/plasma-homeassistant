@@ -1,11 +1,13 @@
 import { isActiveState } from "states.mjs"
 import { resolveIcon } from "icons.mjs"
 
+const ACTIONS = ['default_action', 'dclick_action', 'scroll_action', 'scroll_up_action', 'scroll_down_action']
+
 export function EntityUpdate(config = {}, update = {}, entity = {}, options = {}) {
     this.attributes = Object.assign({}, entity.attributes, update.a)
     this.state = update.s || entity.state || ''
     this.icon = config.icon || this.attributes.icon
-    || resolveIcon(config.domain, this.state, this.attributes, options.iconExists)
+        || resolveIcon(config.domain, this.state, this.attributes, options.iconExists)
     this.active = isActiveState(config.domain, this.state)
     this.value = options.valueFormatter?.(this, config) ?? ''
 }
@@ -15,9 +17,9 @@ export function Entity(config = {}, data = {}, options = {}) {
     this.entity_id = config.entity_id
     this.name = config.name || this.attributes.friendly_name || ''
     this.attribute = config.attribute || ''
-    this.default_action = withData(config.default_action, config.default_action_data)
-    this.dclick_action = withData(config.dclick_action, config.dclick_action_data)
-    this.scroll_action = config.scroll_action || {}
+    for (const name of ACTIONS) {
+        this[name] = withData(config[name], config[name + '_data'])
+    }
     this.display = config.display ?? 1
     this.domain = config.domain || ''
 }
@@ -30,9 +32,7 @@ export function ConfigEntity(config = {}) {
             set: function(id) {
                 this[Symbol.for('entity_id')] = id
                 this[Symbol.for('domain')] = id.substring(0, id.indexOf('.'))
-                updateAction(this, 'default_action')
-                updateAction(this, 'dclick_action')
-                updateAction(this, 'scroll_action')
+                ACTIONS.forEach(name => updateAction(this, name))
             }
         },
         domain: {
@@ -41,20 +41,19 @@ export function ConfigEntity(config = {}) {
         }
     });
 
-    addActionProperty(this, 'default_action')
-    addActionProperty(this, 'dclick_action')
-    addActionProperty(this, 'scroll_action')
+    ACTIONS.forEach(name => addActionProperty(this, name))
 
     this.entity_id = config.entity_id || ''
     this.name = config.name
     this.icon = config.icon
     this.attribute = config.attribute
+    this.extra_attributes = config.extra_attributes
+    this.percent = config.percent
     this.display = config.display ?? 1
-    this.default_action = config.default_action
-    this.dclick_action = config.dclick_action
-    this.scroll_action = config.scroll_action
-    this.default_action_data = config.default_action_data
-    this.dclick_action_data = config.dclick_action_data
+    for (const name of ACTIONS) {
+        this[name] = config[name]
+        this[name + '_data'] = config[name + '_data']
+    }
     this.notify = config.notify
     this.value_number_precision = config.value_number_precision
 }

@@ -14,8 +14,24 @@ PlasmaExtras.Representation {
     Loader {
         id: gridLoader
         sourceComponent: gridComponent
-        active: store.initialized && root.expanded
+        active: store.initialized && (root.expanded || !root.inPanel)
+        visible: !root.controlsEntity
         anchors.fill: parent
+    }
+
+    Loader {
+        anchors.fill: parent
+        anchors.margins: Kirigami.Units.smallSpacing
+        active: store.initialized && !!root.controlsEntity
+        sourceComponent: PlasmaComponents3.ScrollView {
+            id: controlsView
+            contentWidth: availableWidth
+            EntityControls {
+                width: controlsView.availableWidth
+                entityId: root.controlsEntity
+                onClosed: root.controlsEntity = ""
+            }
+        }
     }
 
     Component {
@@ -32,7 +48,7 @@ PlasmaExtras.Representation {
                 cellHeight: minItemWidth / 2
                 model: DisplayFilterModel {
                     sourceModel: store.itemModel
-                    filterItems: DisplayFilterModel.Full
+                    filterItems: root.inPanel ? DisplayFilterModel.Full : (DisplayFilterModel.Full | DisplayFilterModel.Compact)
                 }
                 delegate: EntityWrapper {
                     width: GridView.view.cellWidth - Kirigami.Units.smallSpacing

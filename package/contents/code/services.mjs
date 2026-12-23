@@ -70,6 +70,10 @@ class Field {
         return !!this.selector?.number
     }
 
+    isColor() {
+        return !!this.selector && 'color_rgb' in this.selector
+    }
+
     hasCorrespondingAttribute(entity) {
         return (this.overrides.attribute || this.name) in entity.attributes
     }

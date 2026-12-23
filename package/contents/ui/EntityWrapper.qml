@@ -63,11 +63,18 @@ MouseArea {
         id: tooltip
         anchors.fill: parent
         subText: actions.map(c => c.item.tip).join("\n")
-        Timer {
-            id: clickTimer
-            interval: Qt.styleHints.mouseDoubleClickInterval
-            onTriggered: callService(default_action, default_action.data)
-        }
+    }
+
+    Timer {
+        id: clickTimer
+        interval: Qt.styleHints.mouseDoubleClickInterval
+        onTriggered: runAction(default_action)
+    }
+
+    readonly property bool canAdjust: hasService(scroll_action) && store.canScroll(scroll_action)
+
+    function hasService(action) {
+        return !!action?.service
     }
 
     function format(underscoredText) {
@@ -80,65 +87,144 @@ MouseArea {
         return ha.callService(...args).then(reset, reset)
     }
 
+    function runAction(action) {
+        if (action.service === 'show_controls') {
+            root.openControls(model.entity_id)
+        } else {
+            callService(action, action.data)
+        }
+    }
+
     readonly property list<Loader> actionLoaders: [
         Loader {
-            active: !!default_action
+            active: hasService(default_action)
             sourceComponent: Component {
                 Connections {
                     readonly property string tip: `Click to ${format(default_action.service)}`
                     target: control
                     function onClicked() {
-                        if (dclick_action) clickTimer.restart()
-                        else callService(default_action, default_action.data)
+                        if (hasService(dclick_action)) clickTimer.restart()
+                        else runAction(default_action)
                     }
                 }
             }
         },
         Loader {
-            active: !!dclick_action
+            active: hasService(dclick_action)
             sourceComponent: Component {
                 Connections {
                     readonly property string tip: `Double click to ${format(dclick_action.service)}`
                     target: control
                     function onDoubleClicked() {
                         clickTimer.stop()
-                        callService(dclick_action, dclick_action.data)
+                        runAction(dclick_action)
                     }
                 }
             }
         },
         Loader {
-            active: model.active && !!scroll_action && store.canScroll(scroll_action)
+            active: canAdjust || hasService(model.scroll_up_action) || hasService(model.scroll_down_action)
             anchors.fill: parent
             parent: socket.background || socket
             sourceComponent: Component {
                 Item {
-                    readonly property string tip: `Scroll to adjust ${format(scroll_action.data_field)}`
-                    property var mapper: { mapper = store.getFieldScrollMapper(scroll_action, attributes) }
-                    readonly property real attributeBasedPosition: mapper.normalize(attributes[mapper.attribute])
+                    id: scroller
+                    readonly property string tip: [
+                        hasService(model.scroll_up_action) ? `Scroll up to ${format(model.scroll_up_action.service)}` : '',
+                        hasService(model.scroll_down_action) ? `Scroll down to ${format(model.scroll_down_action.service)}` : '',
+                        canAdjust ? `Scroll to adjust ${format(scroll_action.data_field)}` : ''
+                    ].filter(t => !!t).join("\n")
+
+                    readonly property var mapper: canAdjust ? store.getFieldScrollMapper(scroll_action, attributes) : null
+                    readonly property real reportedPosition: {
+                        const value = mapper ? (attributes[mapper.attribute] ?? null) : null
+                        return value === null ? 0 : clamp(mapper.normalize(value))
+                    }
                     property real position
+                    property bool holding: false
+                    property bool inFlight: false
+                    property bool resend: false
+                    property real gestureDelta: 0
+                    property bool gestureFired: false
 
                     Binding on position {
-                        when: !pending
-                        value: attributeBasedPosition
+                        when: !scroller.holding
+                        value: scroller.reportedPosition
                         restoreMode: Binding.RestoreNone
                     }
+
+                    function clamp(v) {
+                        return Math.max(0, Math.min(1, v))
+                    }
+
+                    function adjust(step) {
+                        const next = clamp(position + step)
+                        if (next === position) return
+                        holding = true
+                        position = next
+                        holdTimer.stop()
+                        sendTimer.restart()
+                    }
+
+                    // One call at a time; only the latest value is sent next
+                    function send() {
+                        if (inFlight) {
+                            resend = true
+                            return
+                        }
+                        if (!mapper) {
+                            holding = false
+                            return
+                        }
+                        inFlight = true
+                        holdTimer.stop()
+                        callService(scroll_action, { [scroll_action.data_field]: mapper.denormalize(position) }).then(() => {
+                            inFlight = false
+                            if (resend) {
+                                resend = false
+                                send()
+                            } else {
+                                holdTimer.restart()
+                            }
+                        })
+                    }
+
+                    // Runs once per scroll gesture, not once per wheel notch
+                    function fireOnce(action, delta) {
+                        if (!gestureTimer.running || Math.sign(delta) !== Math.sign(gestureDelta)) {
+                            gestureDelta = 0
+                            gestureFired = false
+                        }
+                        gestureDelta += delta
+                        gestureTimer.restart()
+                        if (gestureFired || Math.abs(gestureDelta) < 120) return
+                        gestureFired = true
+                        runAction(action)
+                    }
+
+                    Timer { id: sendTimer; interval: 150; onTriggered: scroller.send() }
+                    Timer { id: holdTimer; interval: 5000; onTriggered: scroller.holding = false }
+                    Timer { id: gestureTimer; interval: 400 }
+
                     WheelHandler {
                         acceptedDevices: PointerDevice.TouchPad | PointerDevice.Mouse
                         orientation: Qt.Vertical
                         onWheel: e => {
-                            const p = position + e.angleDelta.y / 3600
-                            position = p > 1 ? 1 : p < 0 ? 0 : p
+                            const delta = e.angleDelta.y
+                            if (!delta || model.state === 'unavailable') return
+                            const once = delta > 0 ? model.scroll_up_action : model.scroll_down_action
+                            if (hasService(once)) scroller.fireOnce(once, delta)
+                            else if (scroller.mapper) scroller.adjust(delta / 3600)
                         }
-                        onActiveChanged: !active && callService(scroll_action, { [scroll_action.data_field]: mapper.denormalize(position) })
                     }
+
                     Rectangle {
-                        visible: control.showBackground
+                        visible: control.showBackground && canAdjust && (model.active || scroller.holding)
                         radius: 3
                         x: 1
                         y: 1
                         height: parent.height - 2 * y
-                        width: position * (parent.width - 2 * x)
+                        width: scroller.position * (parent.width - 2 * x)
                         color: Kirigami.Theme.highlightColor
                         opacity: 0.6
                     }

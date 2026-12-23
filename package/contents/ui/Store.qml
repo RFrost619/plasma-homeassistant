@@ -48,6 +48,60 @@ BaseObject {
         return _.fieldsReady && _.fields.has(_.fieldKey(action))
     }
 
+    property int revision: 0
+    readonly property alias fieldsReady: _.fieldsReady
+
+    function getEntity(entityId) {
+        const idx = _.itemIdxsByEntityId[entityId]?.[0]
+        const item = idx === undefined ? null : itemModel.get(idx)
+        if (!item) return null
+        return {
+            entity_id: item.entity_id,
+            name: item.name,
+            icon: item.icon,
+            state: item.state,
+            value: item.value,
+            active: item.active,
+            domain: item.domain,
+            attributes: item.attributes
+        }
+    }
+
+    function canToggle(domain) {
+        const names = _.services ? _.services.getNames(domain) : []
+        return names.includes('turn_on') && names.includes('turn_off')
+    }
+
+    function getControlFields(entityId) {
+        const entity = getEntity(entityId)
+        if (!entity || !_.services) return []
+        const seen = {}
+        const result = []
+        for (const name of _.services.getNames(entity.domain)) {
+            if (name === 'toggle') continue
+            const fields = _.services.getService(entity.domain, name).filterFields(f =>
+                (f.isNumber() || f.isColor()) && f.isApplicableTo(entity) && f.hasCorrespondingAttribute(entity), true)
+            for (const field of fields) {
+                const attribute = field.overrides.attribute || field.name
+                if (seen[attribute]) continue
+                // Lights report null while off; elsewhere null means unused
+                if (entity.domain !== 'light' && (entity.attributes[attribute] ?? null) === null) continue
+                seen[attribute] = true
+                const range = _.getRange(field, entity.attributes)
+                result.push({
+                    attribute: attribute,
+                    dataField: field.name,
+                    isColor: field.isColor(),
+                    min: range.min,
+                    max: range.max,
+                    snap: range.snap,
+                    action: { domain: entity.domain, service: name, target: { entity_id: entityId } }
+                })
+            }
+        }
+        return result
+    }
+
     QtObject {
         id: _
         readonly property var fields: new Map()
@@ -61,6 +115,7 @@ BaseObject {
         property Client client
         property var cancelSubscription
         property bool fieldsReady: false
+        property var services: null
 
         readonly property var noValueStates: ({
             'unknown': i18nc('Entity state', 'unknown'),
@@ -86,9 +141,15 @@ BaseObject {
             })
         }
 
-        function getDisplayValue({ attributes, state }, config = {}) {
+        function getDisplayValue(entity, config = {}) {
+            const extras = (config.extra_attributes || '').split(',')
+                .map(a => Formatter.formatAttribute(a, entity.attributes[a], config.percent))
+            return [getMainValue(entity, config), ...extras].filter(v => !!v).join(' · ')
+        }
+
+        function getMainValue({ attributes, state }, config) {
             const { attribute, domain, value_number_precision } = config
-            if (attribute && attributes[attribute]) return attributes[attribute] + ''
+            if (attribute && attributes[attribute]) return Formatter.formatAttribute(attribute, attributes[attribute], config.percent)
             if (!state) return ''
             const unit = attributes.unit_of_measurement
             if (unit && !(state in noValueStates)) return Formatter.formatIfNumber(state, value_number_precision) + (unit === '%' ? unit : ' ' + unit)
@@ -140,6 +201,7 @@ BaseObject {
         function processState(event) {
             if (event.a) setState(event.a)
             if (event.c) updateState(event.c)
+            revision++
         }
 
         function fieldKey(action) {
@@ -148,6 +210,7 @@ BaseObject {
 
         function initFields(services) {
             fieldsReady = false
+            _.services = services
             fields.clear()
             for (const { scroll_action: action } of items) {
                 if (!action) continue
@@ -158,13 +221,22 @@ BaseObject {
             fieldsReady = true
         }
 
+        function getRange(field, attrs) {
+            const number = field.selector?.number ?? {}
+            const step = +(number.step ?? 1)
+            return {
+                max: attrs['max_' + field.name] ?? attrs[field.overrides.max] ?? number.max ?? 1,
+                min: attrs['min_' + field.name] ?? attrs[field.overrides.min] ?? number.min ?? 0,
+                snap: v => step > 0 ? +(Math.round(v / step) * step).toFixed(4) : v
+            }
+        }
+
         function getFieldScrollMapper(action, attrs) {
             const field = fields.get(fieldKey(action))
-            const max = attrs['max_' + field.name] ?? attrs[field.overrides.max] ?? field.selector.number.max ?? 1
-            const min = attrs['min_' + field.name] ?? attrs[field.overrides.min] ?? field.selector.number.min ?? 0
+            const { min, max, snap } = getRange(field, attrs)
             return {
                 normalize: value => (value - min) / (max - min),
-                denormalize: value => value * (max - min) + min,
+                denormalize: value => snap(value * (max - min) + min),
                 attribute: field.overrides.attribute || field.name
             }
         }

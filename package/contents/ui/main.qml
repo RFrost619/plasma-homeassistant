@@ -17,6 +17,18 @@ PlasmoidItem {
     
     readonly property string url: plasmoid.configuration.url
     property Client ha
+    readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+        || Plasmoid.formFactor === PlasmaCore.Types.Vertical
+    property string controlsEntity: ""
+
+    onExpandedChanged: {
+        if (!root.expanded) controlsEntity = ""
+    }
+
+    function openControls(entityId) {
+        controlsEntity = entityId
+        if (inPanel) root.expanded = true
+    }
 
     onUrlChanged: initClient(url)
 
