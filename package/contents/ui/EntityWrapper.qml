@@ -101,7 +101,6 @@ MouseArea {
                     readonly property string tip: `Double click to ${format(dclick_action.service)}`
                     target: control
                     function onDoubleClicked() {
-                        callService(dclick_action)
                         clickTimer.stop()
                         callService(dclick_action, dclick_action.data)
                     }
