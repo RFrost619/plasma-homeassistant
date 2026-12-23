@@ -1,6 +1,6 @@
 const ACTIVE_STATES = Object.freeze({
   camera: ["recording", "streaming"],
-  climate: ["auto", "dry", "cool", "heat", "heat_cool", "fan"],
+  climate: ["auto", "dry", "cool", "heat", "heat_cool", "fan_only"],
   water_heater: ["eco", "electric", "gas", "heat_pump", "high_demand", "performance"],
   cover: ["open", "opening", "closing"],
   valve: ["open", "opening", "closing"],
