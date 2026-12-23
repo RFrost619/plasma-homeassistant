@@ -15,61 +15,61 @@ const DOMAIN_ICONS = Object.freeze({
         _: ['shield-outline', 'shield']
     },
     automation: onOff('robot', ['robot-off', 'robot']),
-                                   binary_sensor: onOff('checkbox-marked-circle', 'radiobox-blank'),
-                                   camera: { off: 'video-off', _: 'video' },
-                                   climate: {
-                                       heat: 'fire', cool: 'snowflake', dry: 'water-percent', fan_only: 'fan',
-                                   heat_cool: ['thermostat-auto', 'thermostat'], auto: ['thermostat-auto', 'thermostat'],
-                                   _: 'thermostat'
-                                   },
-                                   cover: {
-                                       open: ['window-shutter-open', 'window-open'],
-                                   opening: ['arrow-up-box', 'window-shutter-open'],
-                                   closing: ['arrow-down-box', 'window-shutter'],
-                                   closed: ['window-shutter', 'window-closed'],
-                                   _: ['window-shutter', 'window-closed']
-                                   },
-                                   device_tracker: { home: 'account', not_home: ['account-arrow-right', 'account-outline'], _: 'account' },
-                                   fan: onOff('fan', ['fan-off', 'fan']),
-                                   humidifier: onOff('air-humidifier', ['air-humidifier-off', 'air-humidifier']),
-                                   input_boolean: onOff('check-circle-outline', 'close-circle-outline'),
-                                   light: onOff('lightbulb', ['lightbulb-outline', 'lightbulb-off']),
-                                   lock: {
-                                       locked: 'lock', unlocked: ['lock-open', 'lock-open-variant'], open: ['lock-open', 'lock-open-variant'],
-                                   locking: ['lock-clock', 'lock'], unlocking: ['lock-clock', 'lock-open'], opening: ['lock-clock', 'lock-open'],
-                                   jammed: ['lock-alert', 'lock'],
-                                   _: 'lock'
-                                   },
-                                   media_player: { playing: 'play-circle', paused: 'pause-circle', off: ['cast-off', 'cast'], _: 'cast' },
-                                   person: { home: 'account', not_home: ['account-arrow-right', 'account-outline'], _: 'account' },
-                                   siren: onOff('bullhorn', ['bullhorn-outline', 'bullhorn']),
-                                   sun: { above_horizon: 'white-balance-sunny', below_horizon: 'weather-night', _: 'white-balance-sunny' },
-                                   switch: onOff('toggle-switch', ['toggle-switch-off', 'toggle-switch-off-outline']),
-                                       timer: { active: 'timer', paused: ['timer-pause', 'timer-outline'], _: 'timer-outline' },
-                                       update: onOff('package-up', 'package'),
-                                   vacuum: { _: 'robot-vacuum' },
-                                   valve: { open: ['valve-open', 'pipe-valve'], closed: ['valve-closed', 'pipe-valve'], _: ['valve', 'pipe-valve'] }
+    binary_sensor: onOff('checkbox-marked-circle', 'radiobox-blank'),
+    camera: { off: 'video-off', _: 'video' },
+    climate: {
+        heat: 'fire', cool: 'snowflake', dry: 'water-percent', fan_only: 'fan',
+        heat_cool: ['thermostat-auto', 'thermostat'], auto: ['thermostat-auto', 'thermostat'],
+        _: 'thermostat'
+    },
+    cover: {
+        open: ['window-shutter-open', 'window-open'],
+        opening: ['arrow-up-box', 'window-shutter-open'],
+        closing: ['arrow-down-box', 'window-shutter'],
+        closed: ['window-shutter', 'window-closed'],
+        _: ['window-shutter', 'window-closed']
+    },
+    device_tracker: { home: 'account', not_home: ['account-arrow-right', 'account-outline'], _: 'account' },
+    fan: onOff('fan', ['fan-off', 'fan']),
+    humidifier: onOff('air-humidifier', ['air-humidifier-off', 'air-humidifier']),
+    input_boolean: onOff('check-circle-outline', 'close-circle-outline'),
+    light: onOff('lightbulb', ['lightbulb-outline', 'lightbulb-off']),
+    lock: {
+        locked: 'lock', unlocked: ['lock-open', 'lock-open-variant'], open: ['lock-open', 'lock-open-variant'],
+        locking: ['lock-clock', 'lock'], unlocking: ['lock-clock', 'lock-open'], opening: ['lock-clock', 'lock-open'],
+        jammed: ['lock-alert', 'lock'],
+        _: 'lock'
+    },
+    media_player: { playing: 'play-circle', paused: 'pause-circle', off: ['cast-off', 'cast'], _: 'cast' },
+    person: { home: 'account', not_home: ['account-arrow-right', 'account-outline'], _: 'account' },
+    siren: onOff('bullhorn', ['bullhorn-outline', 'bullhorn']),
+    sun: { above_horizon: 'white-balance-sunny', below_horizon: 'weather-night', _: 'white-balance-sunny' },
+    switch: onOff('toggle-switch', ['toggle-switch-off', 'toggle-switch-off-outline']),
+    timer: { active: 'timer', paused: ['timer-pause', 'timer-outline'], _: 'timer-outline' },
+    update: onOff('package-up', 'package'),
+    vacuum: { _: 'robot-vacuum' },
+    valve: { open: ['valve-open', 'pipe-valve'], closed: ['valve-closed', 'pipe-valve'], _: ['valve', 'pipe-valve'] }
 })
 
 const DEVICE_CLASS_ICONS = Object.freeze({
     binary_sensor: {
         battery: onOff('battery-outline', 'battery'),
-                                         connectivity: onOff('check-network-outline', 'close-network-outline'),
-                                         door: onOff('door-open', 'door-closed'),
-                                         garage_door: onOff('garage-open', 'garage'),
-                                         light: onOff('brightness-7', 'brightness-5'),
-                                         lock: onOff('lock-open', 'lock'),
-                                         moisture: onOff('water', 'water-off'),
-                                         motion: onOff(['motion-sensor', 'run'], ['motion-sensor-off', 'walk']),
-                                         occupancy: onOff('home', 'home-outline'),
-                                         opening: onOff('square-outline', 'square'),
-                                         plug: onOff('power-plug', 'power-plug-off'),
-                                         power: onOff('power-plug', 'power-plug-off'),
-                                         presence: onOff('home', 'home-outline'),
-                                         problem: onOff('alert-circle', 'check-circle'),
-                                         safety: onOff('alert-circle', 'check-circle'),
-                                         smoke: onOff(['smoke-detector-alert', 'smoke-detector'], 'smoke-detector'),
-                                         window: onOff('window-open', 'window-closed')
+        connectivity: onOff('check-network-outline', 'close-network-outline'),
+        door: onOff('door-open', 'door-closed'),
+        garage_door: onOff('garage-open', 'garage'),
+        light: onOff('brightness-7', 'brightness-5'),
+        lock: onOff('lock-open', 'lock'),
+        moisture: onOff('water', 'water-off'),
+        motion: onOff(['motion-sensor', 'run'], ['motion-sensor-off', 'walk']),
+        occupancy: onOff('home', 'home-outline'),
+        opening: onOff('square-outline', 'square'),
+        plug: onOff('power-plug', 'power-plug-off'),
+        power: onOff('power-plug', 'power-plug-off'),
+        presence: onOff('home', 'home-outline'),
+        problem: onOff('alert-circle', 'check-circle'),
+        safety: onOff('alert-circle', 'check-circle'),
+        smoke: onOff(['smoke-detector-alert', 'smoke-detector'], 'smoke-detector'),
+        window: onOff('window-open', 'window-closed')
     },
     cover: {
         blind: { open: 'blinds-open', closed: 'blinds', _: 'blinds' },
