@@ -6,8 +6,8 @@ const ACTIONS = ['default_action', 'dclick_action', 'scroll_action', 'scroll_up_
 export function EntityUpdate(config = {}, update = {}, entity = {}, options = {}) {
     this.attributes = Object.assign({}, entity.attributes, update.a)
     this.state = update.s || entity.state || ''
-    this.icon = config.icon || this.attributes.icon
-        || resolveIcon(config.domain, this.state, this.attributes, options.iconExists)
+    this.icon = resolveIcon(config.domain, this.state, this.attributes, options.iconExists,
+        config.icon || this.attributes.icon)
     this.active = isActiveState(config.domain, this.state)
     this.value = options.valueFormatter?.(this, config) ?? ''
 }

@@ -94,6 +94,7 @@ BaseObject {
                     isColor: field.isColor(),
                     min: range.min,
                     max: range.max,
+                    step: range.step,
                     snap: range.snap,
                     action: { domain: entity.domain, service: name, target: { entity_id: entityId } }
                 })
@@ -110,7 +111,7 @@ BaseObject {
         readonly property var itemIdxsByEntityId: items.reduce((o, { entity_id: e }, i) => (o[e] = o[e] || []).push(i) && o, {})
         readonly property var entityModelOptions: ({
             valueFormatter: getDisplayValue,
-            iconExists: name => typeof Mdi.hasElement !== 'function' || Mdi.hasElement(name)
+            iconExists: typeof Mdi.hasElement === 'function' ? name => Mdi.hasElement(name) : undefined
         })
         property Client client
         property var cancelSubscription
@@ -223,18 +224,27 @@ BaseObject {
 
         function getRange(field, attrs) {
             const number = field.selector?.number ?? {}
-            const step = +(number.step ?? 1)
+            // The selector may say "any", which leaves the value unrestricted
+            const step = +(attrs[field.overrides.step] ?? number.step ?? 1) || 0
+            const max = attrs['max_' + field.name] ?? attrs[field.overrides.max] ?? number.max ?? 1
+            const min = attrs['min_' + field.name] ?? attrs[field.overrides.min] ?? number.min ?? 0
             return {
-                max: attrs['max_' + field.name] ?? attrs[field.overrides.max] ?? number.max ?? 1,
-                min: attrs['min_' + field.name] ?? attrs[field.overrides.min] ?? number.min ?? 0,
-                snap: v => step > 0 ? +(Math.round(v / step) * step).toFixed(4) : v
+                max,
+                min,
+                step,
+                snap: v => Math.max(min, Math.min(max, step > 0 ? +(Math.round(v / step) * step).toFixed(4) : v))
             }
         }
 
         function getFieldScrollMapper(action, attrs) {
             const field = fields.get(fieldKey(action))
-            const { min, max, snap } = getRange(field, attrs)
+            const { min, max, step, snap } = getRange(field, attrs)
+            // A wheel notch moves about 1/30 of the range, but always whole steps
+            const notch = (max - min) / 30
+            const increment = step > 0 ? step : notch
             return {
+                stepsPerNotch: step > 0 ? Math.max(1, Math.floor(notch / step)) : 1,
+                stepBy: (value, steps) => snap(snap(value) + steps * increment),
                 normalize: value => (value - min) / (max - min),
                 denormalize: value => snap(value * (max - min) + min),
                 attribute: field.overrides.attribute || field.name

@@ -17,7 +17,10 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: i18nc("@label:textbox", "Entity")
         text: item.entity_id
         onEditingFinished: {
+            const changed = text !== item.entity_id
             item.entity_id = text
+            const attributes = entities[text]?.attributes
+            if (changed && attributes && !(item.attribute in attributes)) item.attribute = undefined
             itemChanged()
         }
         Autocompletion {
@@ -46,13 +49,23 @@ Kirigami.FormLayout {
     CheckableFormControl {
         Kirigami.FormData.label: i18nc("@label", "Display attribute")
         visible: attributeSelector.model?.length > 0
-        checked: ~attributeSelector.currentIndex
-        RestorableComboBox {
+        checked: attributeSelector.currentIndex >= 0
+        onToggled: item.attribute = checked && attributeSelector.currentIndex >= 0 ? attributeSelector.currentText : undefined
+        ComboBox {
             id: attributeSelector
-            model: source.attributes ? Ab.filter(Object.keys(source.attributes)).sort() : []
+            // Entities drop some attributes, e.g. while they are off, so the saved
+            // one is always listed. Only the user may clear it.
+            model: {
+                const names = source.attributes ? Ab.filter(Object.keys(source.attributes)) : []
+                if (item.attribute && !names.includes(item.attribute)) names.push(item.attribute)
+                return names.sort()
+            }
             onActivated: index => item.attribute = model[index]
-            initialValue: item.attribute
-            onEnabledChanged: !enabled && activated(-1)
+            onModelChanged: restore()
+            Component.onCompleted: restore()
+            function restore() {
+                currentIndex = item?.attribute ? indexOfValue(item.attribute) : -1
+            }
         }
     }
 

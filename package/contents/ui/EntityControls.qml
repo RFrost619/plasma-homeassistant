@@ -115,6 +115,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 from: field.min
                 to: field.max
+                // Only for coarse steps, fine ones would make the wheel too slow
+                stepSize: field.step > (field.max - field.min) / 20 ? field.step : 0
                 Binding on value {
                     when: !slider.holding && !slider.pressed
                     value: controls.entity?.attributes[field.attribute] ?? field.min

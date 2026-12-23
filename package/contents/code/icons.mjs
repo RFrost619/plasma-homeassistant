@@ -1,6 +1,7 @@
-// State-aware default icons, used only when neither the widget config nor
-// Home Assistant supplies one. A value is a name or a list of names; the
-// first one that exists in the bundled MDI set wins.
+import { isActiveState } from "states.mjs"
+
+// State-aware icons. A value is a name or a list of names; the first one that
+// exists in the bundled MDI set wins.
 const onOff = (on, off) => ({ on, off, _: off })
 
 const DOMAIN_ICONS = Object.freeze({
@@ -81,10 +82,30 @@ const DEVICE_CLASS_ICONS = Object.freeze({
     }
 })
 
-export function resolveIcon(domain, state, attributes, exists) {
+// customIcon is the icon set in the widget config or in Home Assistant
+export function resolveIcon(domain, state, attributes, exists, customIcon) {
     const byClass = DEVICE_CLASS_ICONS[domain]?.[attributes?.device_class]
     const byDomain = DOMAIN_ICONS[domain]
-    const names = [].concat(byClass?.[state] ?? [], byDomain?.[state] ?? [], byClass?._ ?? [], byDomain?._ ?? [])
+    if (!customIcon) return pickIcon([byClass, byDomain], state, exists)
+    if (!customIcon.startsWith('mdi:')) return customIcon
+
+    const name = customIcon.slice(4)
+    const map = [byClass, byDomain].find(m => m && [].concat(...Object.values(m)).includes(name))
+    if (map) return pickIcon([map], state, exists) || customIcon
+    const counterpart = exists && getCounterparts(name, domain, state).find(n => exists(n))
+    return counterpart ? 'mdi:' + counterpart : customIcon
+}
+
+function pickIcon(maps, state, exists) {
+    const names = [].concat(...maps.map(m => m?.[state] ?? []), ...maps.map(m => m?._ ?? []))
     const name = exists ? names.find(n => exists(n)) : names[0]
     return name ? 'mdi:' + name : ''
+}
+
+// Icons outside the maps follow the MDI naming, e.g. lamp and lamp-outline
+function getCounterparts(name, domain, state) {
+    const base = name.replace(/-off(?=-outline$|$)/, '').replace(/-outline$/, '')
+    if (isActiveState(domain, state)) return [base]
+    if (state === 'off' && name === base) return [base + '-off', base + '-outline']
+    return []
 }

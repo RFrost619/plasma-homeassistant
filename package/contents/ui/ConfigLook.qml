@@ -10,6 +10,7 @@ KCM.SimpleKCM {
     property alias cfg_compactScaleIconsToFit: compactScaleIconsToFit.checked
     property string cfg_compactEntity
     property int cfg_compactIconSpacing
+    property int cfg_doubleClickInterval
 
     signal configurationChanged
     Kirigami.FormLayout {
@@ -57,6 +58,23 @@ KCM.SimpleKCM {
         CheckBox {
             id: flat
             Kirigami.FormData.label: i18nc("@label", "Flat entities")
+        }
+
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18nc("@title:group", "Behavior")
+        }
+
+        ComboBox {
+            model: [
+                { value: 0, label: i18nc("@item:inlistbox double click delay", "System default (%1 ms)", Qt.styleHints.mouseDoubleClickInterval) },
+                ...[150, 200, 250, 300, 400, 500, 750, 1000].map(value => ({ value, label: i18nc("@item:inlistbox double click delay", "%1 ms", value) }))
+            ]
+            textRole: "label"
+            valueRole: "value"
+            Kirigami.FormData.label: i18nc("@label:listbox", "Double click delay")
+            Component.onCompleted: (currentIndex = indexOfValue(cfg_doubleClickInterval))
+            onActivated: (cfg_doubleClickInterval = currentValue)
         }
     }
 }

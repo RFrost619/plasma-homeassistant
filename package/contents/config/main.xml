@@ -33,4 +33,10 @@
       <default>2</default>
     </entry>
   </group>
+  <group name="Behavior">
+    <entry name="doubleClickInterval" type="int">
+      <label>Double click delay in milliseconds, 0 to use the system setting</label>
+      <default>0</default>
+    </entry>
+  </group>
 </kcfg>

@@ -74,7 +74,13 @@ class Field {
         return !!this.selector && 'color_rgb' in this.selector
     }
 
+    // Step sizes, like percentage_step of fan.increase_speed, describe how far
+    // to move and are not a value that can be set
+    isStepSize() {
+        return /_step(_pct)?$/.test(this.name)
+    }
+
     hasCorrespondingAttribute(entity) {
-        return (this.overrides.attribute || this.name) in entity.attributes
+        return !this.isStepSize() && (this.overrides.attribute || this.name) in entity.attributes
     }
 }

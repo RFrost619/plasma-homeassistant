@@ -8,7 +8,9 @@ import org.kde.ksvg as KSvg
 MouseArea {
     id: control
     clip: true
-    enabled: !!actions.length
+    // Read from the config rather than from the loaded actions, so that it does not
+    // change after creation and make the theme colors of the content switch twice
+    enabled: [default_action, dclick_action, scroll_action, model.scroll_up_action, model.scroll_down_action].some(hasService)
     hoverEnabled: true
     property bool flat: true
     property bool showBackground: false
@@ -17,8 +19,24 @@ MouseArea {
     property alias content: socket.contentItem
     property alias background: socket.background
     property bool pending
+    property bool secondClick: false
 
     Kirigami.Theme.inherit: flat
+    onFlatChanged: Qt.callLater(refreshTheme)
+    Component.onCompleted: refreshTheme()
+
+    // When a theme stops inheriting, its colors stay unset (black) until something
+    // like a window activation updates them. Changing the color set does it now.
+    function refreshTheme() {
+        if (flat) return
+        Kirigami.Theme.colorSet = Kirigami.Theme.View
+        Kirigami.Theme.colorSet = Kirigami.Theme.Window
+    }
+
+    onPressed: {
+        secondClick = clickTimer.running
+        clickTimer.stop()
+    }
 
     Control {
         id: socket
@@ -42,7 +60,7 @@ MouseArea {
                     anchors.fill: parent
                     imagePath: "widgets/button"
                     prefix: ["toolbutton-pressed", "pressed"]
-                    opacity: model.active ? 0.5 : 0
+                    opacity: model.active && !flat ? 0.5 : 0
                     Behavior on opacity {
                         enabled: Kirigami.Units.shortDuration > 0
                         NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutQuad }
@@ -67,8 +85,8 @@ MouseArea {
 
     Timer {
         id: clickTimer
-        interval: Qt.styleHints.mouseDoubleClickInterval
-        onTriggered: runAction(default_action)
+        interval: plasmoid.configuration.doubleClickInterval || Qt.styleHints.mouseDoubleClickInterval
+        onTriggered: if (hasService(default_action)) runAction(default_action)
     }
 
     readonly property bool canAdjust: hasService(scroll_action) && store.canScroll(scroll_action)
@@ -97,27 +115,22 @@ MouseArea {
 
     readonly property list<Loader> actionLoaders: [
         Loader {
-            active: hasService(default_action)
+            active: hasService(default_action) || hasService(dclick_action)
             sourceComponent: Component {
                 Connections {
-                    readonly property string tip: `Click to ${format(default_action.service)}`
+                    readonly property string tip: [
+                        hasService(default_action) ? `Click to ${format(default_action.service)}` : '',
+                        hasService(dclick_action) ? `Double click to ${format(dclick_action.service)}` : ''
+                    ].filter(t => !!t).join("\n")
                     target: control
+                    // Double clicks are detected here and not with onDoubleClicked, which
+                    // ignores the configured delay and fires while the button is still down.
+                    // Hiding the tile at that point keeps Plasma from seeing the release,
+                    // so it takes the click for a long press and enters edit mode.
                     function onClicked() {
-                        if (hasService(dclick_action)) clickTimer.restart()
-                        else runAction(default_action)
-                    }
-                }
-            }
-        },
-        Loader {
-            active: hasService(dclick_action)
-            sourceComponent: Component {
-                Connections {
-                    readonly property string tip: `Double click to ${format(dclick_action.service)}`
-                    target: control
-                    function onDoubleClicked() {
-                        clickTimer.stop()
-                        runAction(dclick_action)
+                        if (!hasService(dclick_action)) runAction(default_action)
+                        else if (secondClick) runAction(dclick_action)
+                        else clickTimer.restart()
                     }
                 }
             }
@@ -146,6 +159,7 @@ MouseArea {
                     property bool resend: false
                     property real gestureDelta: 0
                     property bool gestureFired: false
+                    property real pendingSteps: 0
 
                     Binding on position {
                         when: !scroller.holding
@@ -157,8 +171,14 @@ MouseArea {
                         return Math.max(0, Math.min(1, v))
                     }
 
-                    function adjust(step) {
-                        const next = clamp(position + step)
+                    // Moves in whole steps; smaller scroll movements add up
+                    function adjust(delta) {
+                        if (Math.sign(delta) !== Math.sign(pendingSteps)) pendingSteps = 0
+                        pendingSteps += delta / 120 * mapper.stepsPerNotch
+                        const steps = Math.trunc(pendingSteps)
+                        if (!steps) return
+                        pendingSteps -= steps
+                        const next = clamp(mapper.normalize(mapper.stepBy(mapper.denormalize(position), steps)))
                         if (next === position) return
                         holding = true
                         position = next
@@ -214,12 +234,12 @@ MouseArea {
                             if (!delta || model.state === 'unavailable') return
                             const once = delta > 0 ? model.scroll_up_action : model.scroll_down_action
                             if (hasService(once)) scroller.fireOnce(once, delta)
-                            else if (scroller.mapper) scroller.adjust(delta / 3600)
+                            else if (scroller.mapper) scroller.adjust(delta)
                         }
                     }
 
                     Rectangle {
-                        visible: control.showBackground && canAdjust && (model.active || scroller.holding)
+                        visible: control.showBackground && canAdjust && (model.active && !control.flat || scroller.holding)
                         radius: 3
                         x: 1
                         y: 1
