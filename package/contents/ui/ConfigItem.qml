@@ -102,15 +102,41 @@ Kirigami.FormLayout {
     }
 
     ServiceSelector {
+        id: clickActionSelector
         Kirigami.FormData.label: i18nc("@label", "Click action")
         initialValue: item.default_action?.service
         onServiceChanged: assignAction('default_action', { service })
     }
 
+    TextField {
+        Kirigami.FormData.label: i18nc("@label:textbox", "Click data (JSON)")
+        visible: !!clickActionSelector.service
+        placeholderText: '{"brightness_pct": 50, "rgb_color": [255, 160, 60]}'
+        text: item.default_action_data ? JSON.stringify(item.default_action_data) : ''
+        color: parseActionData(text) === null ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+        onTextChanged: {
+            const data = parseActionData(text)
+            if (data !== null) item.default_action_data = data
+        }
+    }
+
     ServiceSelector {
+        id: dclickActionSelector
         Kirigami.FormData.label: i18nc("@label", "Double click action")
         initialValue: item.dclick_action?.service
         onServiceChanged: assignAction('dclick_action', { service })
+    }
+
+    TextField {
+        Kirigami.FormData.label: i18nc("@label:textbox", "Double click data (JSON)")
+        visible: !!dclickActionSelector.service
+        placeholderText: '{"rgb_color": [255, 0, 0]}'
+        text: item.dclick_action_data ? JSON.stringify(item.dclick_action_data) : ''
+        color: parseActionData(text) === null ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+        onTextChanged: {
+            const data = parseActionData(text)
+            if (data !== null) item.dclick_action_data = data
+        }
     }
 
     ServiceSelector {
@@ -132,5 +158,16 @@ Kirigami.FormLayout {
         if (!serviceName) return []
         return services.getService(item.domain, serviceName)
             .filterFields(f => f.isNumber() && f.isApplicableTo(source) && f.hasCorrespondingAttribute(source), true)
+    }
+
+    // undefined = empty, null = invalid, object = valid
+    function parseActionData(text) {
+        if (!text.trim()) return undefined
+            try {
+                const data = JSON.parse(text)
+                return data && typeof data === 'object' && !Array.isArray(data) ? data : null
+            } catch (e) {
+                return null
+            }
     }
 }
