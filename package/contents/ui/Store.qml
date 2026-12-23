@@ -1,6 +1,7 @@
 import QtQuick
 
 import "./components"
+import "./mdi"
 import "../code/model.mjs" as Model
 import "../code/formatter.mjs" as Formatter
 
@@ -43,6 +44,12 @@ BaseObject {
         return Array.from(new Set(items.map(i => i.domain)))
     }
 
+    function canScroll(action) {
+        +
+        return _.fieldsReady && _.fields.has(_.fieldKey(action))
+        +
+    }
+
     QtObject {
         id: _
         readonly property var fields: new Map()
@@ -50,8 +57,13 @@ BaseObject {
         readonly property bool hasFullRepresenationItems: items.some(e => e.display & DisplayFilterModel.Full)
         readonly property var itemIdxsByEntityId: items.reduce((o, { entity_id: e }, i) => (o[e] = o[e] || []).push(i) && o, {})
         readonly property var entityModelOptions: ({ valueFormatter: getDisplayValue })
+        readonly property var entityModelOptions: ({
+            valueFormatter: getDisplayValue,
+            iconExists: name => typeof Mdi.hasElement !== 'function' || Mdi.hasElement(name)
+        })
         property Client client
         property var cancelSubscription
+        property bool fieldsReady: false
 
         readonly property var noValueStates: ({
             'unknown': i18nc('Entity state', 'unknown'),
@@ -138,13 +150,15 @@ BaseObject {
         }
 
         function initFields(services) {
+            fieldsReady = false
             fields.clear()
             for (const { scroll_action: action } of items) {
                 if (!action) continue
                 const field = services.getService(action.domain, action.service)
                     .findField(f => f.name === action.data_field, true)
-                fields.set(fieldKey(action), field)
+                if (field) fields.set(fieldKey(action), field)
             }
+            fieldsReady = true
         }
 
         function getFieldScrollMapper(action, attrs) {
